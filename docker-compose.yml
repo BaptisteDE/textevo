@@ -1,0 +1,16 @@
+services:
+  textevo:
+    build: .
+    ports:
+      - "8050:8050"
+    environment:
+      - CACHE_DIR=/data/cache
+      - HISTORY_START_YEAR=1940
+      - CACHE_COORD_PRECISION=2
+      - ARCHIVE_LAG_DAYS=6
+      - DASH_DEBUG=false
+    volumes:
+      - weather-cache:/data/cache
+
+volumes:
+  weather-cache:
