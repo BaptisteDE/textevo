@@ -2,7 +2,7 @@ services:
   textevo:
     build: .
     ports:
-      - "8050:8050"
+      - "6660:8050"
     environment:
       - CACHE_DIR=/data/cache
       - HISTORY_START_YEAR=1940
