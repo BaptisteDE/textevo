@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dash import dcc, html
 
+from data.processing import DEFAULT_WEEKLY_AGG_MODE, WEEKLY_AGG_MODES
+
 DEFAULT_LAT = 44.84
 DEFAULT_LON = -0.58
 
@@ -45,6 +47,21 @@ def build_layout() -> html.Div:
                                 max=180,
                                 step=0.01,
                                 style={"display": "block"},
+                            ),
+                        ]
+                    ),
+                    html.Div(
+                        [
+                            html.Label("Agrégation hebdomadaire"),
+                            dcc.Dropdown(
+                                id="agg-mode-dropdown",
+                                options=[
+                                    {"label": label, "value": value}
+                                    for value, label in WEEKLY_AGG_MODES
+                                ],
+                                value=DEFAULT_WEEKLY_AGG_MODE,
+                                clearable=False,
+                                style={"width": "160px"},
                             ),
                         ]
                     ),

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from data.open_meteo_client import DAILY_VAR, fetch_daily_temperature, latest_available_date
+from data.open_meteo_client import DAILY_VARS, fetch_daily_temperature, latest_available_date
 
 # Fenêtre de recouvrement re-téléchargée à chaque appel pour absorber les
 # révisions tardives des données ERA5T -> ERA5 (finalisées).
@@ -37,6 +37,11 @@ def load_cache(path: Path) -> pd.DataFrame | None:
     except Exception:
         return None
     if df.empty or "date" not in df.columns:
+        return None
+    if not set(DAILY_VARS).issubset(df.columns):
+        # Cache écrit par une version antérieure (ex. sans temperature_2m_max/
+        # min) : on l'ignore pour forcer un fetch complet et obtenir le schéma
+        # à jour, plutôt que de garder silencieusement des colonnes manquantes.
         return None
     df["date"] = pd.to_datetime(df["date"])
     return df.sort_values("date").reset_index(drop=True)

@@ -16,6 +16,7 @@ def build_figure(
     stats_df: pd.DataFrame,
     current_df: pd.DataFrame,
     reference_date: date,
+    agg_mode_label: str = "Moyenne",
 ) -> go.Figure:
     order = rotated_week_order(reference_date)
     x_labels = [week_index_label(w) for w in order]
@@ -62,7 +63,7 @@ def build_figure(
                 y=stats["mean"].tolist(),
                 mode="lines",
                 line=dict(color="black", width=2),
-                name="Moyenne historique",
+                name=f"{agg_mode_label} historique",
             )
         )
 
@@ -85,7 +86,7 @@ def build_figure(
             ticktext=[x_labels[i] for i in range(0, WEEKS_PER_YEAR, 4)],
             title="Semaine",
         ),
-        yaxis=dict(title="Température moyenne (°C)"),
+        yaxis=dict(title=f"Température ({agg_mode_label.lower()}) (°C)"),
         template="plotly_white",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         margin=dict(t=60, b=40, l=60, r=20),

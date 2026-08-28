@@ -60,6 +60,45 @@ def test_weekly_aggregate_empty_input():
     assert list(result.columns) == ["year", "week_index", "temperature", "count"]
 
 
+def test_weekly_aggregate_max_mode_uses_daily_max_column_not_daily_mean():
+    """Le maximum hebdomadaire doit venir du pic journalier réel
+    (temperature_2m_max), pas du maximum de la moyenne journalière : sinon
+    une vague de chaleur à 40°C (max) mais 22°C (moyenne) ce jour-là
+    ressortirait à 22°C au lieu de 40°C."""
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2020-01-01", "2020-01-02"]),
+            "temperature_2m_mean": [20.0, 22.0],
+            "temperature_2m_max": [25.0, 40.0],
+            "temperature_2m_min": [15.0, 16.0],
+        }
+    )
+    result = weekly_aggregate(df, agg_mode="max")
+    row0 = result[(result["year"] == 2020) & (result["week_index"] == 0)].iloc[0]
+    assert row0["temperature"] == pytest.approx(40.0)
+    assert row0["count"] == 2
+
+
+def test_weekly_aggregate_min_mode_uses_daily_min_column_not_daily_mean():
+    df = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2020-01-01", "2020-01-02"]),
+            "temperature_2m_mean": [20.0, 22.0],
+            "temperature_2m_max": [25.0, 40.0],
+            "temperature_2m_min": [15.0, 16.0],
+        }
+    )
+    result = weekly_aggregate(df, agg_mode="min")
+    row0 = result[(result["year"] == 2020) & (result["week_index"] == 0)].iloc[0]
+    assert row0["temperature"] == pytest.approx(15.0)
+
+
+def test_weekly_aggregate_invalid_mode_raises():
+    df = pd.DataFrame({"date": pd.to_datetime(["2020-01-01"]), "temperature_2m_mean": [10.0]})
+    with pytest.raises(ValueError):
+        weekly_aggregate(df, agg_mode="median")
+
+
 def _synthetic_weekly_df(years, base_temp=10.0):
     """Un DataFrame agrégé hebdo avec `count`=7 pour toutes les semaines de
     chaque année listée, température = base_temp + année (pour distinguer)."""

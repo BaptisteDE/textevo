@@ -9,7 +9,14 @@ from dash import Dash, Input, Output, State
 import config
 from data.cache import get_weather_data
 from data.open_meteo_client import OpenMeteoError
-from data.processing import build_current_series, build_historical_matrix, compute_stats, weekly_aggregate
+from data.processing import (
+    DEFAULT_WEEKLY_AGG_MODE,
+    WEEKLY_AGG_MODES,
+    build_current_series,
+    build_historical_matrix,
+    compute_stats,
+    weekly_aggregate,
+)
 from ui.figure import build_figure
 
 
@@ -20,13 +27,16 @@ def register_callbacks(app: Dash) -> None:
         Input("submit-button", "n_clicks"),
         State("lat-input", "value"),
         State("lon-input", "value"),
+        State("agg-mode-dropdown", "value"),
         prevent_initial_call=False,
     )
-    def update_graph(_n_clicks, lat, lon):
+    def update_graph(_n_clicks, lat, lon, agg_mode):
         if lat is None or lon is None:
             return go.Figure(), "Veuillez renseigner une latitude et une longitude."
         if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
             return go.Figure(), "Latitude/longitude hors des bornes valides."
+
+        agg_mode = agg_mode or DEFAULT_WEEKLY_AGG_MODE
 
         reference_date = date.today()
 
@@ -45,7 +55,7 @@ def register_callbacks(app: Dash) -> None:
         if daily_df.empty:
             return go.Figure(), "Aucune donnée disponible pour ce lieu."
 
-        weekly_df = weekly_aggregate(daily_df)
+        weekly_df = weekly_aggregate(daily_df, agg_mode=agg_mode)
         historical_matrix = build_historical_matrix(
             weekly_df,
             reference_date,
@@ -55,7 +65,8 @@ def register_callbacks(app: Dash) -> None:
         stats_df = compute_stats(historical_matrix)
         current_df = build_current_series(weekly_df, reference_date)
 
-        fig = build_figure(historical_matrix, stats_df, current_df, reference_date)
+        agg_mode_label = dict(WEEKLY_AGG_MODES).get(agg_mode, agg_mode)
+        fig = build_figure(historical_matrix, stats_df, current_df, reference_date, agg_mode_label)
 
         last_date = daily_df["date"].max().date()
         n_years = len(historical_matrix)

@@ -30,6 +30,8 @@ def test_fetch_daily_temperature_parses_valid_payload(mock_get):
         "daily": {
             "time": ["2020-01-01", "2020-01-02"],
             "temperature_2m_mean": [5.5, 6.5],
+            "temperature_2m_max": [9.0, 10.0],
+            "temperature_2m_min": [2.0, 3.0],
         }
     }
     mock_get.return_value = _mock_response(200, payload)
@@ -37,8 +39,25 @@ def test_fetch_daily_temperature_parses_valid_payload(mock_get):
     df = fetch_daily_temperature(44.84, -0.58, date(2020, 1, 1), date(2020, 1, 2))
 
     assert list(df["temperature_2m_mean"]) == [5.5, 6.5]
+    assert list(df["temperature_2m_max"]) == [9.0, 10.0]
+    assert list(df["temperature_2m_min"]) == [2.0, 3.0]
     assert len(df) == 2
     mock_get.assert_called_once()
+
+
+@patch("requests.Session.get")
+def test_fetch_daily_temperature_raises_when_a_variable_is_missing(mock_get):
+    payload = {
+        "daily": {
+            "time": ["2020-01-01"],
+            "temperature_2m_mean": [5.5],
+            # temperature_2m_max / temperature_2m_min manquants
+        }
+    }
+    mock_get.return_value = _mock_response(200, payload)
+
+    with pytest.raises(OpenMeteoError):
+        fetch_daily_temperature(44.84, -0.58, date(2020, 1, 1), date(2020, 1, 1))
 
 
 @patch("requests.Session.get")

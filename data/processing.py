@@ -13,6 +13,25 @@ import pandas as pd
 WEEKS_PER_YEAR = 52
 DEFAULT_VALUE_COL = "temperature_2m_mean"
 
+WEEKLY_AGG_MODES = [
+    ("mean", "Moyenne"),
+    ("min", "Minimum"),
+    ("max", "Maximum"),
+]
+DEFAULT_WEEKLY_AGG_MODE = "mean"
+_VALID_WEEKLY_AGG_MODES = {mode for mode, _ in WEEKLY_AGG_MODES}
+
+# Colonne journalière source à utiliser selon le mode d'agrégation choisi.
+# Le maximum hebdomadaire doit venir du maximum journalier réel
+# (temperature_2m_max, ex. pic de chaleur à 40°C), pas du maximum de la
+# moyenne journalière (temperature_2m_mean) qui plafonne bien plus bas.
+# Symétriquement pour le minimum.
+AGG_MODE_VALUE_COLS = {
+    "mean": DEFAULT_VALUE_COL,
+    "min": "temperature_2m_min",
+    "max": "temperature_2m_max",
+}
+
 
 def week_index(d: date) -> int:
     """Jour de l'année groupé en 52 blocs de 7 jours (0..51).
@@ -45,13 +64,28 @@ def week_index_label(w: int) -> str:
 def weekly_aggregate(
     df: pd.DataFrame,
     date_col: str = "date",
-    value_col: str = DEFAULT_VALUE_COL,
+    value_col: str | None = None,
+    agg_mode: str = DEFAULT_WEEKLY_AGG_MODE,
 ) -> pd.DataFrame:
-    """Agrège des données journalières en moyennes hebdomadaires par année.
+    """Agrège des données journalières en bins hebdomadaires par année.
+
+    agg_mode contrôle la fonction appliquée aux valeurs journalières de
+    chaque bin : "mean" (défaut), "min" ou "max". Sauf si value_col est
+    explicitement fourni, la colonne source est déterminée par agg_mode via
+    AGG_MODE_VALUE_COLS, de sorte que le minimum/maximum hebdomadaire soit
+    calculé à partir du minimum/maximum journalier réel (temperature_2m_min/
+    max), et non à partir de la moyenne journalière.
 
     Retourne un DataFrame avec les colonnes ['year', 'week_index',
-    'temperature', 'count'] (count = nb de jours ayant contribué au bin).
+    'temperature', 'count'] (count = nb de jours ayant contribué au bin,
+    indépendant du mode d'agrégation choisi).
     """
+    if agg_mode not in _VALID_WEEKLY_AGG_MODES:
+        raise ValueError(
+            f"agg_mode invalide : {agg_mode!r} (attendu : {sorted(_VALID_WEEKLY_AGG_MODES)})"
+        )
+    resolved_value_col = value_col or AGG_MODE_VALUE_COLS[agg_mode]
+
     if df.empty:
         return pd.DataFrame(columns=["year", "week_index", "temperature", "count"])
 
@@ -62,7 +96,10 @@ def weekly_aggregate(
 
     grouped = (
         d.groupby(["year", "week_index"])
-        .agg(temperature=(value_col, "mean"), count=(value_col, "count"))
+        .agg(
+            temperature=(resolved_value_col, agg_mode),
+            count=(resolved_value_col, "count"),
+        )
         .reset_index()
     )
     return grouped

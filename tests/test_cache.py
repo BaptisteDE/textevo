@@ -10,7 +10,14 @@ TODAY = date(2026, 8, 26)  # -> latest_available_date = 2026-08-20 (lag=6j)
 
 
 def _df(dates, temps):
-    return pd.DataFrame({"date": pd.to_datetime(dates), "temperature_2m_mean": temps})
+    return pd.DataFrame(
+        {
+            "date": pd.to_datetime(dates),
+            "temperature_2m_mean": temps,
+            "temperature_2m_max": [t + 5 for t in temps],
+            "temperature_2m_min": [t - 5 for t in temps],
+        }
+    )
 
 
 def test_cache_path_is_stable_for_rounded_coordinates(tmp_path):
@@ -30,6 +37,34 @@ def test_save_and_load_cache_roundtrip(tmp_path):
 
 def test_load_cache_missing_file_returns_none(tmp_path):
     assert load_cache(tmp_path / "does_not_exist.parquet") is None
+
+
+def test_load_cache_ignores_outdated_schema_missing_min_max(tmp_path):
+    """Un cache écrit avant l'ajout de temperature_2m_max/min (ancien schéma)
+    doit être ignoré, pour forcer un fetch complet plutôt que de garder
+    silencieusement des colonnes manquantes."""
+    path = tmp_path / "weather_old_schema.parquet"
+    legacy_df = pd.DataFrame(
+        {"date": pd.to_datetime(["2020-01-01"]), "temperature_2m_mean": [10.0]}
+    )
+    save_cache(legacy_df, path)
+    assert load_cache(path) is None
+
+
+@patch("data.cache.fetch_daily_temperature")
+def test_get_weather_data_refetches_when_cache_has_outdated_schema(mock_fetch, tmp_path):
+    path = cache_path(44.84, -0.58, tmp_path)
+    legacy_df = pd.DataFrame(
+        {"date": pd.to_datetime(["2020-01-01"]), "temperature_2m_mean": [10.0]}
+    )
+    save_cache(legacy_df, path)
+    mock_fetch.return_value = _df(["1940-01-01", "1940-01-02"], [1.0, 2.0])
+
+    result = get_weather_data(44.84, -0.58, tmp_path, history_start=date(1940, 1, 1), today=TODAY)
+
+    mock_fetch.assert_called_once()
+    assert "temperature_2m_max" in result.columns
+    assert "temperature_2m_min" in result.columns
 
 
 @patch("data.cache.fetch_daily_temperature")

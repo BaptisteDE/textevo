@@ -8,7 +8,8 @@ l'évolution de la température extérieure sur les 12 derniers mois glissants
 ## Lecture du graphique
 
 - **Lignes fines gris clair** : chaque année historique complète.
-- **Ligne noire pleine** : moyenne inter-années, par semaine.
+- **Ligne noire pleine** : moyenne inter-années, par semaine, du mode d'agrégation
+  hebdomadaire choisi (moyenne / minimum / maximum, menu déroulant).
 - **Lignes pointillées gris foncé** : percentiles 5 et 95 (par semaine).
 - **Ligne rouge épaisse** : les 12 derniers mois glissants (aujourd'hui à droite).
 
